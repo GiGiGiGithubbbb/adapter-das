@@ -41,6 +41,9 @@ SGLang diffusion 的 Torch custom-op 适配实例见 [diffusion norm 接入](sgl
 
 ## 算子目录入口
 
+DSV4.1 decode 的七算子 INT8 native ABI、离线构建、Graph 预热及两仓边界见
+[DSV4.1 INT8 投影原生接口](dsv41-int8-projection.md)；当前 CPU ABI 通过，HCU 数值与组合待验。
+
 当前启动就绪门禁的执行顺序与严格入口见 [l15-readiness-plan.md](l15-readiness-plan.md)。
 
 目录分工见 [governance 算子三居地图](governance.md#算子三居地图与宿主绑定层)：

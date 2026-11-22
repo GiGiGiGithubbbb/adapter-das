@@ -5,6 +5,9 @@ description: hcu-sglang-adapter 仓库开发规约：算子垫片/影子库新�
 
 # hcu-sglang-adapter 开发规约
 
+DSV4.1 INT8 投影的 native ABI、预热/Graph 与 plugin 消费者边界见
+[接口说明](../../docs/dsv41-int8-projection.md)；CPU ABI 通过不代表 HIP 数值或模型通过。
+
 不修改 sglang 官方代码，让社区版 sglang 直接跑在海光 HCU（HCU/DTK/HIP）上。
 本仓库的价值主张：**上游 import 什么算子名，我们就提供什么算子名，内部可
 路由到 triton / vendor / torch 三档实现，并对全部出口 API 做统一质量验证**。

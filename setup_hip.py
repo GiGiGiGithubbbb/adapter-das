@@ -109,10 +109,11 @@ sources = [
     "csrc/elementwise/concat_mla_k_hcu.cu",
     "csrc/elementwise/copy.cu",
     "csrc/gemm/per_token_group_quant_8bit_hcu.cu",
+    "sgl_kernel/csrc/dsv41_int8.cu",
 ]
 
 cxx_flags = ["-O3", "-w"]
-libraries = ["hiprtc", "amdhip64", "c10", "torch", "torch_python"]
+libraries = ["hipblaslt", "hiprtc", "amdhip64", "c10", "torch", "torch_python"]
 extra_link_args = [
     "-Wl,-rpath,$ORIGIN/../../torch/lib",
     f"-L/usr/lib/{arch}-linux-gnu",
