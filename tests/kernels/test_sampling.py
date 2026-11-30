@@ -5,8 +5,72 @@
 
 import pytest
 import torch
+from importlib import import_module
 
 from sgl_kernel.sampling import top_k_renorm_prob
+
+
+def _flashinfer_renorm(kind):
+    sampling = import_module("flashinfer.sampling")
+    return getattr(sampling, f"top_{kind}_renorm_probs")
+
+
+@pytest.mark.parametrize("kind", ["k", "p"])
+def test_flashinfer_renorm_exports_real_implementations(kind):
+    from hcu_adapter.flashinfer import sampling
+
+    assert _flashinfer_renorm(kind) is getattr(sampling, f"top_{kind}_renorm_probs")
+
+
+@pytest.mark.parametrize("kind", ["k", "p"])
+@pytest.mark.parametrize("dtype", [torch.float32, torch.float16, torch.bfloat16])
+@pytest.mark.parametrize("batched", [False, True])
+def test_flashinfer_renorm_scalar_and_batched_contract(kind, dtype, batched, device):
+    probs = torch.tensor(
+        [[0.5, 0.25, 0.125, 0.125], [0.125, 0.5, 0.25, 0.125]],
+        dtype=dtype,
+        device=device,
+    )
+    original = probs.clone()
+    if kind == "k":
+        parameter = torch.tensor([2, 1], device=device) if batched else 2
+        keyword = "top_k"
+    else:
+        parameter = torch.tensor([0.6, 0.4], device=device) if batched else 0.6
+        keyword = "top_p"
+    expected = torch.tensor(
+        [[2 / 3, 1 / 3, 0, 0], [0, 1, 0, 0] if batched else [0, 2 / 3, 1 / 3, 0]],
+        dtype=dtype,
+        device=device,
+    )
+    actual = _flashinfer_renorm(kind)(probs, **{keyword: parameter})
+    assert actual.dtype == probs.dtype
+    assert actual.shape == probs.shape
+    assert torch.equal(probs, original)
+    torch.testing.assert_close(actual, expected)
+
+
+@pytest.mark.skipif(not torch.cuda.is_available(), reason="GPU required")
+@pytest.mark.parametrize("kind", ["k", "p"])
+def test_flashinfer_renorm_graph_replay_uses_fresh_probs_and_parameters(kind):
+    function = _flashinfer_renorm(kind)
+    probs = torch.tensor([[0.5, 0.25, 0.125, 0.125]], device="cuda")
+    parameter = torch.tensor([2] if kind == "k" else [0.6], device="cuda")
+    stream = torch.cuda.Stream()
+    stream.wait_stream(torch.cuda.current_stream())
+    with torch.cuda.stream(stream):
+        for _ in range(3):
+            function(probs, parameter)
+    torch.cuda.current_stream().wait_stream(stream)
+    graph = torch.cuda.CUDAGraph()
+    with torch.cuda.graph(graph):
+        actual = function(probs, parameter)
+    graph.replay()
+    torch.testing.assert_close(actual, torch.tensor([[2 / 3, 1 / 3, 0, 0]], device="cuda"))
+    probs.copy_(torch.tensor([[0.125, 0.5, 0.25, 0.125]], device="cuda"))
+    parameter.fill_(1 if kind == "k" else 0.4)
+    graph.replay()
+    torch.testing.assert_close(actual, torch.tensor([[0, 1, 0, 0]], device="cuda"))
 
 
 @pytest.fixture(params=["cpu", "cuda"])

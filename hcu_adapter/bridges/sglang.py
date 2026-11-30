@@ -3186,6 +3186,16 @@ def install() -> None:
             )
 
         try:
+            from hcu_adapter.bridges import sglang_engram_idle
+
+            sglang_engram_idle.install()
+        except Exception:
+            logging.getLogger("hcu.adapter").warning(
+                "HCU adapter: Engram padded-IDLE compatibility not installed",
+                exc_info=True,
+            )
+
+        try:
             from hcu_adapter import qsa_pool
 
             qsa_pool.install()

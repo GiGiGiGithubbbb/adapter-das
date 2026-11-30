@@ -94,9 +94,9 @@ class _FlashInferFinder(LibStubFinder):
 
 
 def register() -> None:
-    if not is_registered(_FlashInferFinder, "flashinfer"):
-        import sys
+    import sys
 
+    if not is_registered(_FlashInferFinder, "flashinfer"):
         sys.meta_path.insert(0, _FlashInferFinder())
 
     try:
@@ -127,7 +127,7 @@ def register() -> None:
         pass
 
     # sampler face: sglang's is_cuda branch imports from flashinfer.sampling;
-    # bind to the same torch-reference kernels sgl_kernel exports (§0.5).
+    # bind to the sgl_kernel sampling ops and the HIP renorm bridges.
     try:
         from sgl_kernel.sampling import (
             min_p_sampling_from_probs,
@@ -168,6 +168,17 @@ def register() -> None:
                 detail="triton port (online 2-pass row softmax with per-row"
                 " temperature); dspark verify SoftmaxTemp hot path",
             )
+            for name, function in (
+                ("top_k_renorm_probs", top_k_renorm_probs),
+                ("top_p_renorm_probs", top_p_renorm_probs),
+            ):
+                _reg.register(
+                    "sampling",
+                    function,
+                    target=f"flashinfer.sampling:{name}",
+                    mechanism=_reg.MECH_SEAM,
+                    detail="SGLang HIP renormalization with a torch CPU fallback",
+                )
         except Exception:
             pass
     except Exception:
