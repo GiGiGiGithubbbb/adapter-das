@@ -7,10 +7,10 @@
 `python3 -m sglang.launch_server`。脚本默认使用对应的内置 YAML。指定外部配置文件的方式见
 [镜像启动配置](../../../docs/env-vars.md#glm-53-的镜像启动配置)。本目录的脚本用于源码环境复现。
 
-每节点 8 卡。prefill 使用两节点 PP2/TP8/CP8/EP8、DeepEP normal，
-decode 使用另两节点 TP16/DP16/EP16、DeepEP low_latency、EAGLE 5/1/6、
-decode graph max batch 16。decode 的两节点规模是本任务的配置，
-不同于来源部署文档的四节点 TP32。prefill 的 PP2 不启用 MTP，graph 关闭。
+每节点 8 卡。Prefill 使用两节点 PP2/TP8/CP8/EP8 和 DeepEP normal，
+在末段运行同一 checkpoint 内的单层 NextN，并关闭 graph。
+Decode 使用另两节点 TP16/DP16/EP16、DeepEP low_latency，decode graph
+最大批量为 16。两端均使用 EAGLE、top-k 1、5 步和 6 个草稿 token。
 Prefill 配方设置 `SGLANG_ENABLE_CP_V2=1`，与原生 GLM 的策略 CP 及每 rank
 物理补齐方式一致。旧 CP 的 32-token 请求曾在首层 attention 出口出现部分行全零；
 两组 CP v2 短前缀对照恢复，但完整数值精度仍在验证。
@@ -110,6 +110,12 @@ plain 路径的实际输入、输出 buffer 和 Graph 验证范围见
 
 ## Mooncake PD 分离下的 Decode DCP
 
+每 Pod 4 卡时，Prefill 使用 `NNODES=4 PP_SIZE=2 TP_SIZE=8 CP_SIZE=8 EP_SIZE=8`。
+Decode 的 DCP1 配方按每节点的 TP rank 数选择节点内 VP，可用 `DRAFT_VP_SIZE` 覆盖。
+例如 8 个 4 卡 Pod 设置 `NNODES=8 TP_SIZE=32 EP_SIZE=32`，脚本选择 attention DP32、VP4。
+W4A8 和 Channel FP8 的 Decode YAML 均默认启用 AITER hidden gather，可用
+`SGLANG_HCU_DRAFT_VP_AITER_GATHER=0` 对照 RCCL。
+
 两端均需安装包含 GLM PD DCP 移植的 Plugin。Prefill 仍用 DCP1。Decode
 各节点设置 `DCP_SIZE=2`、`4` 或 `8` 后执行本目录的 `decode.sh`。
 例如 TP16 配 DCP2 时，脚本选择 attention DP8、draft VP1、AG/RS、
@@ -117,7 +123,7 @@ plain 路径的实际输入、输出 buffer 和 Graph 验证范围见
 `DP_SIZE` 环境变量须与 `TP_SIZE / DCP_SIZE` 一致。默认 `DCP_SIZE=1`。
 
 CT W4A8 使用脚本默认的两份 YAML。Channel FP8 使用对应 checkpoint，
-Prefill 设置 `HCU_CONFIG=builtin:glm53-fp8-prefill-cp8.yaml`，Decode 设置
+Prefill 设置 `HCU_CONFIG=builtin:glm53-fp8-prefill.yaml`，Decode 设置
 `HCU_CONFIG=builtin:glm53-fp8-decode.yaml`。两个角色均使用 `compressed-tensors`。
 脚本的 CP8 Prefill 启用 DSA cache layer split。关闭 layer split 且 Prefill
 CP 大于 1 时，两端须设置 `SGLANG_DISAGGREGATION_ALL_CP_RANKS_TRANSFER=1`。
