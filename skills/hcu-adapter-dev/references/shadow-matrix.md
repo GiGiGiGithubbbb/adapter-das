@@ -161,3 +161,31 @@ D4096/5120、FP32 batch 调制采用 256 逻辑线程、wave64、2 rows/CTA。
 当前 gfx936 实测，catalog 为 candidate，无法在本机执行原 CuTeDSL 作 NVIDIA
 逐位参考。范围与验证见 [diffusion norm 接入](../../../docs/sglang-diffusion-norm.md)，
 后续算子接入按 [CUDA 语义下的算子兼容](cuda-semantics-operators.md) 分类处理。
+
+### DSPARK verify 的 FlashInfer renorm 导出缺口（2026-11-21）
+
+症状：D 端 `accept_draft_tokens` → `build_speculative_verify_target_probs`
+调用 `flashinfer.sampling.top_p_renorm_probs`，命中 `Missing` 并导致 rank 退出。
+上游 CUDA 语义路径直接导入 FlashInfer 的复数名称；仅有
+`sgl_kernel.top_p_renorm_prob` 单数出口不能覆盖该调用面。
+
+`hcu_adapter/flashinfer/__init__.py` 为 `top_p_renorm_probs` 和
+`top_k_renorm_probs` 登记 allowlist 与 sampling seam。两个入口位于
+`hcu_adapter/flashinfer/sampling.py`，在 HCU 上调用 SGLang HIP Triton 实现，
+在 CPU 上复用 `sgl_kernel/sampling.py` 的 Torch 实现，并保持输入 dtype。
+HIP 路径沿用 SGLang 的阈值规则，保留阈值处的并列概率。
+接口锚定 [FlashInfer v0.3.1 sampling.py](https://github.com/flashinfer-ai/flashinfer/blob/v0.3.1/flashinfer/sampling.py)，
+未扩展新版 `is_deterministic` 参数。既有单数出口、catalog 档位、平台判定及
+SGLang 源码不变，不以本次接线宣称完成所有边界值、平局策略或性能验收。
+
+验证命令：在 adapter 仓执行
+`python -m pytest tests/kernels/test_sampling.py tests/test_ops_cpu.py -q`。
+本次 Windows / Python 3.12.10 / 临时目录 Torch 2.9.1 CPU 验证为
+56 passed、19 skipped；覆盖真实 FlashInfer 子模块导入、标量/逐行参数、
+FP32/FP16/BF16、输入只读与已知概率结果。新增的两项变输入 Graph 用例因无 GPU
+跳过，HCU Torch 2.13 / gfx936 的 Graph 与 EPD 原请求仍待部署复验。
+L0 本机执行受既有 45 个 shell 文件 CRLF 阻塞，未修改无关文件规避门禁。
+
+同步运行时两个文件后须重启 D，让已导入的别名重新绑定；editable 安装会从原路径
+读取改动，普通安装需重装 adapter。`--sampling-backend pytorch` 不保证覆盖此处
+DSPARK 的独立 verify 调用，不能替代缺失出口的接线。

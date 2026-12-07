@@ -17,13 +17,16 @@ from hcu_adapter.flashinfer.sampling import top_k_renorm_probs, top_p_renorm_pro
 def test_forwarding(kind):
     module_name = "sglang.kernels.ops.sampling.renorm_triton"
     module = ModuleType(module_name)
-    impl = Mock(return_value=object())
+    result = torch.tensor([[0.5, 0.5]])
+    impl = Mock(return_value=result)
     setattr(module, f"top_{kind}_renorm_probs_triton", impl)
-    probs, threshold = object(), object()
+    probs = Mock(spec=torch.Tensor, device=torch.device("cuda"), dtype=torch.float16)
+    threshold = object()
     fn = top_k_renorm_probs if kind == "k" else top_p_renorm_probs
     with patch.dict("sys.modules", {module_name: module}):
-        assert fn(probs, threshold) is impl.return_value
+        actual = fn(probs, threshold)
     impl.assert_called_once_with(probs, threshold)
+    torch.testing.assert_close(actual, result.to(dtype=probs.dtype))
 
 
 @pytest.mark.parametrize("fn", [top_k_renorm_probs, top_p_renorm_probs])

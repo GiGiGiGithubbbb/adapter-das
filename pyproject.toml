@@ -155,7 +155,7 @@ include = ["sgl_kernel*"]
 # include-package-data cannot discover anything when the build root is not the
 # package root -- see the matching table in the adapter pyproject.
 [tool.setuptools.package-data]
-sgl_kernel = ["diffusion_rope_csrc/*.cuh"]
+sgl_kernel = ["diffusion_rope_csrc/*.cuh", "csrc/*.cu"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

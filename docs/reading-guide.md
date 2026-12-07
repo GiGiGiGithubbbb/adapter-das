@@ -39,7 +39,12 @@
 
 SGLang diffusion 的 Torch custom-op 适配实例见 [diffusion norm 接入](sglang-diffusion-norm.md)。
 
+SGLang v0.5.22 的 DP 空闲输入触发 Engram 断言时，见 [Engram IDLE 兼容处理](sglang-engram-idle.md)。
+
 ## 算子目录入口
+
+DSV4.1 decode 的七算子 INT8 native ABI、离线构建、Graph 预热及两仓边界见
+[DSV4.1 INT8 投影原生接口](dsv41-int8-projection.md)；当前 CPU ABI 通过，HCU 数值与组合待验。
 
 当前启动就绪门禁的执行顺序与严格入口见 [l15-readiness-plan.md](l15-readiness-plan.md)。
 
