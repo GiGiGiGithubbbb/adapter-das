@@ -285,3 +285,36 @@ only executed cases count as numerical evidence.
 CPU 验证：`tests/test_ops_cpu.py tests/adapter/test_jit_sources.py`。测试覆盖 immutable compiler bundle 或窄 launcher 接线；GPU 数值、变输入 Graph 与完整模型性能分别验收，不以 CPU 通过晋级。
 
 本批 nmz26 / Python 3.12 实际检查：L0 通过；58 passed, 16 skipped in 8.15s。完整 GPU 门禁另存独立报告，未将该批标记为全设备或整模验收。
+
+
+## 2026-12-07 MiniMax-M3 02-native-extend
+
+HCU_NATIVE_EXTEND_LAUNCH 默认 0；仅 gfx938、BF16 Q/K/V、FP8 KV、64/4 heads、D128、page64、causal 且无额外 attention feature 时复制 launcher/tile helper 的私有 HIP globals。其他输入保留有效 original；目录、env 手册、UI 与档位矩阵同步。
+
+CPU 验证：`tests/test_ops_cpu.py tests/adapter/test_native_extend_launch.py tests/adapter/test_env_guards.py tests/adapter/test_nccl_topology_pci.py`。测试覆盖 immutable compiler bundle 或窄 launcher 接线；GPU 数值、变输入 Graph 与完整模型性能分别验收，不以 CPU 通过晋级。
+
+本批 nmz26 / Python 3.12 实际检查：L0 通过；61 passed in 3.41s。完整 GPU 门禁另存独立报告，未将该批标记为全设备或整模验收。
+
+
+## MiniMax-M3 SGLang 0.5.22 兼容回归
+
+`tests/adapter/test_native_extend_launch.py` 验证默认关闭的
+`HCU_NATIVE_EXTEND_LAUNCH`：仅 gfx938、BF16 Q/K/V、FP8 KV、64/4 heads、
+head128、page64、causal 且无额外 attention feature 的输入使用私有 HIP
+launcher/tile helper。其他 shape、dtype、设备、非 causal 与 window/sink/
+softcap/score-mod 输入委托当前有效 original；不改 Torch 平台真值和官方模块。
+结构漂移应拒绝，CPU 接线通过不代表设备数值、Graph 或完整模型通过。
+
+`tests/adapter/test_jit_sources.py` 检查 immutable JIT bundle 的 Gemma
+float2 ABI 与 decode TopK launch bounds。Hash TopK 使用目标 release 已有的
+`kDLGPU` 检查，不叠加第二套宏；CPU bundle 检查不替代 HCU 编译和执行。
+
+每批记录实际验证范围与未验证项。迁入前的组件性能和服务结果保留为历史证据，
+不作为最新 upstream 基点的验收结果。
+
+
+本轮扩展检查未达到完整上游验收：GPU 合并试跑中断时为 328 passed、88 skipped、
+2 failed、2 xfailed；DSV4.1 INT8 exact-equality 与 diffusion current_platform
+导入两项在纯 upstream 基线均复现。ops triage 的 RMSNorm、BF16 GEMM 与 bridge
+Graph 探针通过，RoPE 探针缺少默认 GLM checkpoint，整条 triage 在 480 秒超时。
+这些结果只支持保存 feature 分支及后续评审，不能宣称完整 GPU 门禁或模型通过。
