@@ -127,6 +127,14 @@ def test_complete_bundle_preserves_sources_and_all_transforms(source, tmp_path):
     assert not list((tmp_path / "cache").glob(".staging-*"))
 
 
+def test_hash_topk_gpu_scalar_uses_compiled_backend(source, tmp_path):
+    root, _ = source
+    bundle, _ = bridge.prepare(root, tmp_path / "cache")
+    text = (bundle / "csrc/deepseek_v4/hash_topk.cuh").read_text()
+    assert "if (ntn_dev == kDLGPU)" in text
+    assert "if (ntn_dev == kDLCUDA)" not in text
+
+
 def test_identity_changes_for_input_and_transformation(source, tmp_path, monkeypatch):
     root, _ = source
     first, _ = bridge.prepare(root, tmp_path / "cache")

@@ -67,6 +67,11 @@ TEXT_PATCH_ALLOWLIST = {
     # portable equivalents at JIT-source-read time.
     ("rotary_embedding", "  __syncwarp();  // to avoid warp divergence"),
     ("rotary_embedding", "      const auto [x0, x1] = cast<fp32x2_t>(input_vec_x[j]);"),
+    ("rotary_embedding", "    const auto [i0, i1] = cast<fp32x2_t>(bf16x2_t{i0_bf16, i1_bf16});"),
+    ("rotary_embedding", "    const auto [w0, w1] = cast<fp32x2_t>(bf16x2_t{w0_bf16, w1_bf16});"),
+    ("rotary_embedding", "    const auto [o0_bf16, o1_bf16] = cast<bf16x2_t>(fp32x2_t{o0, o1});"),
+    ("flash_attention", "__global__ void minimax_decode_topk_block_kernel("),
+    ("flash_attention", "__global__ void minimax_decode_topk_page_table_kernel("),
     # JIT per-token-group-quant fp8: the CUDA DTypeTrait<fp8>::kFloatMax
     # member is compiled out under USE_ROCM; the HIP-side packed convert is
     # not the CUDA intrinsic. Repoint the clamp constant at the literal
@@ -315,6 +320,7 @@ TEXT_PATCH_ALLOWLIST = {
     # kDLCUDA; ROCm tensors arrive as kDLROCM (upstream's own kDLGPU
     # indirection in utils.cuh exists for this reason). Six identical sites.
     ("platform_detect", "        .with_device<kDLCUDA>(device)"),
+    ("platform_detect", "    if (ntn_dev == kDLCUDA) {"),
     # gemm/dot_product.cuh: bf16 dot-product accumulation decomposes
     # fp32x2_t (HIP float2, anonymous union) — third site of the same ABI
     # fact after rope.cuh / fused_store_index_cache.cuh. .x/.y member reads.
