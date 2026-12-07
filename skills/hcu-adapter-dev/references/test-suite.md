@@ -1,5 +1,22 @@
 # 自动化测试套件要求
 
+MiniMax-M3 验证的 INT8 quantizer 使用 FP64 max-abs 参考。FP32 reciprocal
+只允许在半整数边界的舍入不确定区间取相邻整数；区间外必须整数完全一致，
+scale 门槛不变。先独立验证量化整数，再以这些整数计算精确 INT32 GEMM
+参考，最后验证原浮点输出门槛。保留错误非边界整数与跨越相邻整数的负控，
+不能给所有元素统一放宽到 ±1。
+
+Graph 探针须调用当前宿主的公开消费者。SGLang 的 fused-add RMSNorm
+通过 `sglang.srt.layers.layernorm.RMSNorm` 调用，同时核对 norm 与 residual；
+不能把 vLLM 六参数的旧调用形式当成 SGLang 的四参数接口。
+GPU 门禁和 ops triage 的子进程也必须显式使用 `HCU_ADAPTER_HOST=sglang`；
+父进程安装后改成 HOSTnone 会让子进程失去桥接，导致假阴性的接口/快关错误。
+需要无适配的隔离测试由该测试自行设置 HOSTnone。
+若 DTK 的 Python 硬件枚举或 pip 安装的 Python ninja 启动器继承了宿主
+bootstrap，先核对进程树与实际编译命令。已确认设备架构后可显式设置
+`HCC_AMDGPU_TARGET`，并用 ninja 包内原生二进制构建；避免编译辅助进程
+重新加载整个推理框架。不得为排除这类环境问题关闭被测宿主的桥接。
+
 共享机制的 framework-free 契约覆盖 import 和调用两个阶段。模型 lifecycle
 测试须在新解释器阻断 vLLM、SGLang、Torch 导入后，执行真实注册、原子预检、
 post-load/guard dispatch；另以真实 vLLM Worker/config 验证桥上的原覆盖查询、
@@ -318,3 +335,35 @@ float2 ABI 与 decode TopK launch bounds。Hash TopK 使用目标 release 已有
 导入两项在纯 upstream 基线均复现。ops triage 的 RMSNorm、BF16 GEMM 与 bridge
 Graph 探针通过，RoPE 探针缺少默认 GLM checkpoint，整条 triage 在 480 秒超时。
 这些结果只支持保存 feature 分支及后续评审，不能宣称完整 GPU 门禁或模型通过。
+
+
+## 2026-12-07 MiniMax-M3 非 PD 验证补证
+
+修正 DSV4.1 INT8 参考在半整数边界的舍入判据，新增错误整数负控，
+并独立核对原始 INT32 GEMM；最终浮点门槛不变。该文件 6 项通过，
+包含 packed/unpacked 与变输入 Graph。桥接 Graph 探针改用实际 SGLang
+RMSNorm 消费者，RoPE、norm/residual、TopK 三项变输入回放通过。
+源码功能基点为 a47cc5e58ac4db1e8c022b11f20269d2ad607aa3，
+official 为 baa9befa381511cd4d56f83980951e5a45fffc6d；nmz26、gfx938、
+Python 3.12。另将 native extend 正常选择优化路径的一次日志由 WARNING 降为 INFO，
+符合启动日志治理；未改变计算逻辑或晋级 catalog。
+
+扩展 kernels 实际结果为 612 passed、158 skipped、16 failed、6 deselected、
+2 xfailed；6 个通用 FP8 Linear 用例因 native Torch Graph capture 卡住单列，
+并未得到通过结论。16 个失败分别在纯 upstream adapter 基点定向复现：
+INT8 MoE `[33-2]`、2 个 GDN 用例缺少 cutlass、10 个 diffusion 快路径断言、
+per-token FP8 dtype ABI、2 个 sampling 返回 dtype 断言。保留原阈值和日志。
+不加载 adapter/plugin 的 Torch 最小程序在 side-stream 预热后也触发
+hipBLASLt capture error；普通 eager 可以完成。不能以 M3 LightOp 组件通过
+替代这条独立依赖路径的验收。
+
+ops 的 RoPE、RMSNorm、BF16 GEMM、桥接 Graph 与 allreduce 快关通过，
+Flash Attention scenario 为 53 skipped；完整 ops 因 kernels 未通过仍为红。
+旧失败、诊断尝试与后续成功记录分开保存，不能倒写历史执行结论。
+
+桥接/CPU/vendor 合并检查为 1141 passed、487 skipped、19 failed、
+1 deselected（包含 4 个失败 subtest）。6 个 diffusion/HiCache 主用例、
+8 个 QSA vendor 用例、4 个 HiCache subtest 及日志分类测试均在纯 upstream
+基点复现；日志分类测试原有 2 项未分类 WARNING。本轮 native extend 新增的
+正常路径 WARNING 已单独降为 INFO，复验不再列出该新增项；原有 2 项仍失败。
+不要把“同一测试基线也红”当成忽略新增失败明细的理由。

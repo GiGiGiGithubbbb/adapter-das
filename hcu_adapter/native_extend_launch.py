@@ -76,7 +76,7 @@ def around_extend(original, *args, **kwargs):
         return original(*args, **kwargs)
     global _logged
     if not _logged:
-        LOG.warning("HCU native extend: gfx938 BF16 64/4 heads with FP8 KV uses the native HIP launcher")
+        LOG.info("HCU native extend: gfx938 BF16 64/4 heads with FP8 KV uses the native HIP launcher")
         _logged = True
     return hip_launcher(original)(*args, **kwargs)
 
