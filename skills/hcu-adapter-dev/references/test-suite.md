@@ -276,3 +276,12 @@ only executed cases count as numerical evidence.
 性能比较还须核对完整 Hook 应用集合，并记录无采样服务就绪总耗时及输出检查。
 组合优化证据与最新基点迁移后的验收分别记录，见
 `docs/sglang-startup-hook-aliases.md`。
+
+
+## 2026-12-07 MiniMax-M3 01-jit-hip
+
+仅迁入 fused Gemma QK-norm/RoPE 的 HIP float2 成员访问与 decode TopK launch bounds；hash TopK 的设备检查使用上游已有 kDLGPU，不叠加第二套宏。编译输入生成到内容寻址缓存，保持社区源码只读。
+
+CPU 验证：`tests/test_ops_cpu.py tests/adapter/test_jit_sources.py`。测试覆盖 immutable compiler bundle 或窄 launcher 接线；GPU 数值、变输入 Graph 与完整模型性能分别验收，不以 CPU 通过晋级。
+
+本批 nmz26 / Python 3.12 实际检查：L0 通过；58 passed, 16 skipped in 8.15s。完整 GPU 门禁另存独立报告，未将该批标记为全设备或整模验收。
