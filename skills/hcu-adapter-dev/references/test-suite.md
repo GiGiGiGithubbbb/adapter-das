@@ -285,3 +285,17 @@ only executed cases count as numerical evidence.
 CPU 验证：`tests/test_ops_cpu.py tests/adapter/test_jit_sources.py`。测试覆盖 immutable compiler bundle 或窄 launcher 接线；GPU 数值、变输入 Graph 与完整模型性能分别验收，不以 CPU 通过晋级。
 
 本批 nmz26 / Python 3.12 实际检查：L0 通过；58 passed, 16 skipped in 8.15s。完整 GPU 门禁另存独立报告，未将该批标记为全设备或整模验收。
+
+
+### 2026-12-08 首批 fork 分支复验
+
+本次首批基点为 adapter `68487b34dc8d3a84a3a3882206793b6ab88b6bd0`，
+组合使用 plugin `release/sglang_v0.5.22` 的 `60a48eaa07ad2221935c2444a63c7659bc8873bf`
+加 MiniMax-M3 `01-compat`，official 为 `baa9befa381511cd4d56f83980951e5a45fffc6d`。
+nmz26 的既有 Python 3.12 / Torch 2.13.0 / HIP 7.2.26365 环境中，显式从
+本分支导入源码并令 `HCU_ADAPTER_HOST=none`：L0 GREEN，31 warnings；
+`tests/test_ops_cpu.py tests/adapter/test_jit_sources.py` 为 58 passed、16 skipped。
+
+本次仅复验首批 JIT 兼容增量；没有重跑完整 adapter GPU/bridge/vendor/ops 门禁。
+2026-12-07 组合验证中已有的全量门禁失败仍未解除，不能将本次定向通过
+写成完整门禁通过。此首批分支没有独立模型性能或精度结论。
