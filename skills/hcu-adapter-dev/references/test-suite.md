@@ -299,3 +299,39 @@ nmz26 的既有 Python 3.12 / Torch 2.13.0 / HIP 7.2.26365 环境中，显式从
 本次仅复验首批 JIT 兼容增量；没有重跑完整 adapter GPU/bridge/vendor/ops 门禁。
 2026-12-07 组合验证中已有的全量门禁失败仍未解除，不能将本次定向通过
 写成完整门禁通过。此首批分支没有独立模型性能或精度结论。
+
+### 2026-12-09 最新 release 基点的首批验证
+
+本轮 release 基点为 `060260abc6b0cdc94615f394207050a753ec70dc`，测试源码提交为
+`9b6d1a72a706d03c07be58709c9cf644aca593d8`。本批运行时代码及 JIT 定向测试与
+12 月 8 日分支逐字节一致；组合 plugin 测试源码为
+`5770e54f117cb2e0aac8d6f9621577b477f6a16d`，其基点为
+`e0847c1f15b09ddfd68981bb21044ee4a7657c7c`。official 仍固定为
+`baa9befa381511cd4d56f83980951e5a45fffc6d`，这些个人分支尚未合入上游。
+
+nmz26 既有 Python 3.12 / Torch 2.13.0 / HIP 7.2.26365 环境下，显式绑定
+本轮源码和配置已核对的任务目录 dist-info。L0 GREEN（31 warnings）；
+`tests/test_ops_cpu.py tests/adapter/test_jit_sources.py` 为 58 passed、16 skipped。
+本轮另实际执行 kernel/adapter/vendor 全量命令和 ops triage，结果仍未通过：
+
+- 首次全量尝试等待容器全局 Torch extension 缓存中 12 月 7 日遗留的锁，
+  无编译子进程。保留中断记录，改用任务目录 `TORCH_EXTENSIONS_DIR` 重试，
+  未清理全局缓存或修改全局安装。
+- 独立缓存重试收集 2394 项，选择 2393 项；在中断前已出现三个失败：
+  `test_dsv41_int8_native.py::NativeABI::test_quant_gemm_packed_and_changed_input_graph`、
+  `test_flashinfer_rope.py::test_real_diffusion_rope_helper` 和
+  `test_l15_execution_chains.py::test_w8a8_int8_moe_chain[33-2]`。
+- 随后 `test_quantized_linear_chain[1-fp8]` 超过 196 秒没有进展；py-spy 显示
+  在 Graph capture 中调用 official `_apply_fallback_scaled_mm` 的 `torch._scaled_mm` 时等待，
+  与此前记录栈一致。仅中断本任务进程，退出码 143；完整套件未执行完，
+  未执行项不能算通过。本轮没有逐项重跑这三项在最新 adapter 基点的对照，
+  不将现象一致直接写成已完成归因。
+- ops 的默认 GLM checkpoint 路径不存在，RoPE 探针报环境输入缺失。
+  RMSNorm、BF16 GEMM 和 bridge Graph safety 探针通过。内核子套件重复出现
+  上述 FP8 Graph 栈，两次采样间隔约 52 秒未变；保留栈后中断该子进程，
+  由 triage 继续其余探针。ops 仍按失败记录，不声明完整内核或 vendor 门禁通过。
+
+本轮命令与原始日志为任务证据中的 `checks.json`、`full-checks.json`、
+`adapter-full.log`、`adapter-ops.log` 及对应中断、栈记录。生成的 HIP 构建输入
+单独归档，不纳入本批源码提交。个人 fork 保存范围仍为首批 HIP JIT 兼容修复；
+未创建上游 PR，未运行本首批整模生成、性能或精度验收。
