@@ -82,6 +82,47 @@ _PATCHES = (
         "launch_kernel<nv_bfloat16, IS_NEOX>(__VA_ARGS__);",
         "launch_kernel<__hip_bfloat16, IS_NEOX>(__VA_ARGS__);",
     ),
+    (
+        "minimax/fused_gemma_qknorm_rope.cuh",
+        "    const auto [i0, i1] = cast<fp32x2_t>(bf16x2_t{i0_bf16, i1_bf16});\n"
+        "    const auto [i2, i3] = cast<fp32x2_t>(bf16x2_t{i2_bf16, i3_bf16});",
+        "    const fp32x2_t _i01 = cast<fp32x2_t>(bf16x2_t{i0_bf16, i1_bf16});\n"
+        "    const fp32x2_t _i23 = cast<fp32x2_t>(bf16x2_t{i2_bf16, i3_bf16});\n"
+        "    const auto i0 = _i01.x, i1 = _i01.y;\n"
+        "    const auto i2 = _i23.x, i3 = _i23.y;",
+    ),
+    (
+        "minimax/fused_gemma_qknorm_rope.cuh",
+        "    const auto [w0, w1] = cast<fp32x2_t>(bf16x2_t{w0_bf16, w1_bf16});\n"
+        "    const auto [w2, w3] = cast<fp32x2_t>(bf16x2_t{w2_bf16, w3_bf16});",
+        "    const fp32x2_t _w01 = cast<fp32x2_t>(bf16x2_t{w0_bf16, w1_bf16});\n"
+        "    const fp32x2_t _w23 = cast<fp32x2_t>(bf16x2_t{w2_bf16, w3_bf16});\n"
+        "    const auto w0 = _w01.x, w1 = _w01.y;\n"
+        "    const auto w2 = _w23.x, w3 = _w23.y;",
+    ),
+    (
+        "minimax/fused_gemma_qknorm_rope.cuh",
+        "    const auto [o0_bf16, o1_bf16] = cast<bf16x2_t>(fp32x2_t{o0, o1});\n"
+        "    const auto [o2_bf16, o3_bf16] = cast<bf16x2_t>(fp32x2_t{n2, n3});",
+        "    const bf16x2_t _o01 = cast<bf16x2_t>(fp32x2_t{o0, o1});\n"
+        "    const bf16x2_t _o23 = cast<bf16x2_t>(fp32x2_t{n2, n3});\n"
+        "    const auto o0_bf16 = _o01.x, o1_bf16 = _o01.y;\n"
+        "    const auto o2_bf16 = _o23.x, o3_bf16 = _o23.y;",
+    ),
+    (
+        "minimax/minimax_decode_topk.cuh",
+        "template <typename SeqLenT, bool kUsePDL, typename TopKTrait, uint32_t kMaxBlocks = TopKTrait::kMaxNumBlocks>\n"
+        "__global__ void minimax_decode_topk_block_kernel(",
+        "template <typename SeqLenT, bool kUsePDL, typename TopKTrait, uint32_t kMaxBlocks = TopKTrait::kMaxNumBlocks>\n"
+        "__global__ __launch_bounds__(TopKTrait::kCTASize) void minimax_decode_topk_block_kernel(",
+    ),
+    (
+        "minimax/minimax_decode_topk.cuh",
+        "template <typename SeqLenT, bool kUsePDL, typename TopKTrait, uint32_t kMaxBlocks = TopKTrait::kMaxNumBlocks>\n"
+        "__global__ void minimax_decode_topk_page_table_kernel(",
+        "template <typename SeqLenT, bool kUsePDL, typename TopKTrait, uint32_t kMaxBlocks = TopKTrait::kMaxNumBlocks>\n"
+        "__global__ __launch_bounds__(TopKTrait::kCTASize) void minimax_decode_topk_page_table_kernel(",
+    ),
 )
 
 # shim appended to rope.cuh: mask-form syncwarp for HIP; identity on CUDA
@@ -140,6 +181,23 @@ def _apply(root, register):
         mechanism=_reg.MECH_TEXT,
         detail="  __syncwarp();  // to avoid warp divergence",
     )
+    for rel, needle, _repl in _PATCHES:
+        if rel == "minimax/fused_gemma_qknorm_rope.cuh":
+            register(
+                "rotary_embedding",
+                "gfx936-hipcc-portability",
+                target=f"text:sglang/kernels/jit/csrc/{rel}",
+                mechanism=_reg.MECH_TEXT,
+                detail=needle.splitlines()[0],
+            )
+        elif rel == "minimax/minimax_decode_topk.cuh":
+            register(
+                "flash_attention",
+                "gfx936-hipcc-portability",
+                target=f"text:sglang/kernels/jit/csrc/{rel}",
+                mechanism=_reg.MECH_TEXT,
+                detail=needle.splitlines()[1],
+            )
     LOG.info(
         "HCU adapter: JIT rope portability patch installed (%d edits + shim)",
         applied,
