@@ -335,3 +335,28 @@ nmz26 既有 Python 3.12 / Torch 2.13.0 / HIP 7.2.26365 环境下，显式绑定
 `adapter-full.log`、`adapter-ops.log` 及对应中断、栈记录。生成的 HIP 构建输入
 单独归档，不纳入本批源码提交。个人 fork 保存范围仍为首批 HIP JIT 兼容修复；
 未创建上游 PR，未运行本首批整模生成、性能或精度验收。
+
+## MiniMax-M3 native extend 候选回归
+
+`tests/adapter/test_native_extend_launch.py` 验证私有 launcher/helper globals、
+合同外委托、结构漂移拒绝，以及默认关闭、config 选择、显式 env 覆盖与
+真实 HookRegistry 幂等注册。`HCU_NATIVE_EXTEND_LAUNCH=1` 仅在新进程接入；
+catalog 的 `native_extend_launch: native` 仍为 candidate。
+
+`tests/kernels/test_native_extend_attention.py` 在 gfx938 上执行真实官方
+Triton kernel，覆盖 BF16 64/4 heads、D128、FP8 KV、page64，extend 长度
+1/17/65/127、空/非空前缀与混合请求；非单位 K/V scale 和非连续 KV slot
+索引分别进入独立 Torch FP32 reductions 参考。参考必须包含官方 FP8-prefix
+路径对 Q、未归一化 P 的 QDQ，不能把遗漏量化边界的纯 FP32 attention
+当作相同数学。预热后 capture，三轮修改 Q/K/V、cache 与 indices 再 replay；
+同时确认官方平台 globals 未被改写。
+
+2026-12-09 在 release 基点 `65b5833e0cca044f84749ebb0b964204e6c10296`
+上复验，official 固定 `baa9befa381511cd4d56f83980951e5a45fffc6d`：
+nmz26 / gfx938 / Python 3.12 / Torch 2.13.0 / HIP 7.2.26365，CPU 定向
+67 passed，新增 GPU 数值与变输入 Graph 4 passed。首次 GPU 参考遗漏 Q/P
+QDQ 的失败日志保留；修正参考后通过，未改运行时代码或放宽断言阈值。
+全量命令以 `-x` 在 INT8 native 量化用例停止：149 passed、1 failed、
+10 skipped、1 deselected、1 xfailed；干净上游基点定向复跑同样在两个
+整数值上差 1。本批不改该 INT8 测试；未执行部分不算通过。
+组件通过不代表完整模型、实际 Plugin 消费链或性能验收。
