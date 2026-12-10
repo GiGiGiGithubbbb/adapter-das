@@ -351,12 +351,13 @@ Triton kernel，覆盖 BF16 64/4 heads、D128、FP8 KV、page64，extend 长度
 当作相同数学。预热后 capture，三轮修改 Q/K/V、cache 与 indices 再 replay；
 同时确认官方平台 globals 未被改写。
 
-2026-12-09 在 release 基点 `65b5833e0cca044f84749ebb0b964204e6c10296`
-上复验，official 固定 `baa9befa381511cd4d56f83980951e5a45fffc6d`：
-nmz26 / gfx938 / Python 3.12 / Torch 2.13.0 / HIP 7.2.26365，CPU 定向
-67 passed，新增 GPU 数值与变输入 Graph 4 passed。首次 GPU 参考遗漏 Q/P
-QDQ 的失败日志保留；修正参考后通过，未改运行时代码或放宽断言阈值。
+2026-12-10 在最新 release 基点
+`8c161ec046c886d4a977d62e874a71141a7ea0a4` 上复验，official 固定
+`baa9befa381511cd4d56f83980951e5a45fffc6d`：nmz26 / gfx938 /
+Python 3.12 / Torch 2.13.0 / HIP 7.2.26365。L0 GREEN（31 个既有 warning），
+CPU 定向 67 passed，新增 GPU 数值与变输入 Graph 4 passed。首次 GPU 参考
+遗漏 Q/P QDQ 的失败日志保留；修正参考后通过，未改运行时代码或放宽断言阈值。
 全量命令以 `-x` 在 INT8 native 量化用例停止：149 passed、1 failed、
-10 skipped、1 deselected、1 xfailed；干净上游基点定向复跑同样在两个
-整数值上差 1。本批不改该 INT8 测试；未执行部分不算通过。
+10 skipped、1 deselected、1 xfailed；同一最新干净上游基点定向复跑也在
+相同两个整数值上差 1。本批不改该 INT8 测试；未执行部分不算通过。
 组件通过不代表完整模型、实际 Plugin 消费链或性能验收。
