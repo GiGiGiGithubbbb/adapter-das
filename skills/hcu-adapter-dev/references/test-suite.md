@@ -367,7 +367,7 @@ kernel 子套件未完成，保留已有输出后终止本任务，因此 ops �
 
 ## 2026-12-10 MiniMax-M3 非 PD 组合提交复验
 
-组合分支以 release `8c161ec046c886d4a977d62e874a71141a7ea0a4`
+组合分支从 release `8c161ec046c886d4a977d62e874a71141a7ea0a4`
 为基点，将 native extend 与 INT8 quantizer oracle、公开 RMSNorm Graph 探针
 放入同一上游候选；official 固定
 `baa9befa381511cd4d56f83980951e5a45fffc6d`。INT8 oracle 使用 FP64 判断
@@ -385,3 +385,8 @@ native extend 与 INT8 packed/unpacked/变输入 Graph 合并定向为 10 passed
 `test_real_diffusion_rope_helper` 的 `current_platform` ImportError。本组合不修改
 diffusion 平台模块；未执行部分不算通过。完整模型准确率与性能未在该组合
 分支重跑，plugin 的组件与历史服务结果单独记录。
+
+验证完成后同步最新 release
+`8ee781160ec2036aab3be2bb0d16442fb01a0b58`；新增 GLM-5.3 配方与本组合无
+文本冲突。同步后 L0 与 CPU 定向重新通过；设备专项涉及的 native extend、
+INT8 和 Graph 文件未被上游 merge 改动，完整门禁的基线失败边界保持上述记录。
