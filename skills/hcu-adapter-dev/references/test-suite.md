@@ -360,4 +360,7 @@ CPU 定向 67 passed，新增 GPU 数值与变输入 Graph 4 passed。首次 GPU
 全量命令以 `-x` 在 INT8 native 量化用例停止：149 passed、1 failed、
 10 skipped、1 deselected、1 xfailed；同一最新干净上游基点定向复跑也在
 相同两个整数值上差 1。本批不改该 INT8 测试；未执行部分不算通过。
+ops triage 中 RMSNorm、BF16 GEMM 和 bridge Graph safety 通过；RoPE 探针因
+默认输入 `/public/share/GLM-5-W4A8_V2_6/config.json` 不存在而失败。后续
+kernel 子套件未完成，保留已有输出后终止本任务，因此 ops 不记为通过。
 组件通过不代表完整模型、实际 Plugin 消费链或性能验收。
