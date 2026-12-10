@@ -141,7 +141,6 @@ RMSNorm (plain); the fused-add family is its own op below
 | aiter | candidate aiter.rmsnorm_forward(x,w,eps,traini |
 | lightop | candidate Public BF16 plain RMSNorm; other dty |
 | torch | production reference path |
-| lightop_opt | candidate LightOp op.rms_norm_opt for BF16 pla |
 
 路由变量：`HCU_RMS_NORM_IMPL`
 
@@ -154,7 +153,6 @@ residual += input; input = rmsnorm(residual)*w, in-place
 | triton | production default (auto) |
 | lightop | validated lightop.fused_add_rms_norm(x, residu |
 | torch | production reference path |
-| lightop_opt | candidate LightOp op.fused_add_rms_norm_opt; p |
 
 路由变量：`HCU_FUSED_ADD_RMS_IMPL`
 
