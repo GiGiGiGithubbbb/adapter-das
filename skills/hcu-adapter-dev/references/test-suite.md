@@ -364,3 +364,24 @@ ops triage 中 RMSNorm、BF16 GEMM 和 bridge Graph safety 通过；RoPE 探针�
 默认输入 `/public/share/GLM-5-W4A8_V2_6/config.json` 不存在而失败。后续
 kernel 子套件未完成，保留已有输出后终止本任务，因此 ops 不记为通过。
 组件通过不代表完整模型、实际 Plugin 消费链或性能验收。
+
+## 2026-12-10 MiniMax-M3 非 PD 组合提交复验
+
+组合分支以 release `8c161ec046c886d4a977d62e874a71141a7ea0a4`
+为基点，将 native extend 与 INT8 quantizer oracle、公开 RMSNorm Graph 探针
+放入同一上游候选；official 固定
+`baa9befa381511cd4d56f83980951e5a45fffc6d`。INT8 oracle 使用 FP64 判断
+半整数不确定区间，区间外仍要求精确整数，并增加错误整数负控；最终 GEMM
+浮点阈值不变。
+
+nmz26 / gfx938 / Python 3.12 / Torch 2.13.0 / HIP 7.2.26365 实际结果：
+L0 GREEN（31 个既有 warning）；CPU 定向 68 passed、3 subtests passed；
+native extend 与 INT8 packed/unpacked/变输入 Graph 合并定向为 10 passed、
+3 subtests passed；RoPE、RMSNorm output/residual 与 TopK 公开 Graph 探针三项通过。
+
+完整 kernel/adapter/vendor 命令以 `-x` 执行到 diffusion 平台导入错误停止：
+266 passed、1 failed、12 skipped、1 deselected、1 xfailed、3 subtests passed。
+同一最新干净 adapter 基点定向复现
+`test_real_diffusion_rope_helper` 的 `current_platform` ImportError。本组合不修改
+diffusion 平台模块；未执行部分不算通过。完整模型准确率与性能未在该组合
+分支重跑，plugin 的组件与历史服务结果单独记录。
